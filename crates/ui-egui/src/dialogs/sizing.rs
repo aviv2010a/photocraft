@@ -166,7 +166,11 @@ pub(crate) fn open_with(app: &mut PhotocraftApp, command: &str, params: &Value) 
             method = Resample::NearestNeighbor;
         }
         let methods = if indexed { vec![Resample::Automatic, Resample::NearestNeighbor] } else { Vec::new() };
-        let values = ImageSizeValues::new(size).pixels_per_inch(dpi).points_per_inch(points).unit(unit).method(method).column_size(columns);
+        // Prepress: interactive Image Size starts in physical units without resampling.
+        // Recorded actions retain their original pixel-based defaults.
+        let interactive = params.is_null();
+        let image_unit = if interactive { UnitKind::Millimetres } else { unit };
+        let values = ImageSizeValues::new(size).pixels_per_inch(dpi).points_per_inch(points).unit(image_unit).method(method).column_size(columns).resampling(!interactive);
         app.framework.dialogs.open(HostedImageSize::new(values, move |values: Bind<'_, ImageSizeValues>| {
             ImageSize::new(values).methods(methods.clone()).bytes_per_pixel(bytes_per_pixel)
         }))
