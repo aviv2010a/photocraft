@@ -1,0 +1,41 @@
+name: Prepress Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: ['prepress/windows-build']
+    paths: ['.github/workflows/prepress-installer.yml', 'installer/prepress.iss']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  installer:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: photocraft-windows-baseline
+          run-id: 47278581479
+          github-token: ${{ github.token }}
+          path: .
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/prepress.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoCraft_Prepress_0.2.0_Setup
+          path: dist/*.exe
+          if-no-files-found: error
+      - name: Create draft prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create prepress-v0.2.0 dist/PhotoCraft_Prepress_0.2.0_Setup.exe --target 3464f40351066e42a01aeef1079aa78ae6fe7e09 --title "PhotoCraft Prepress Edition 0.2.0 Alpha" --notes "Unsigned Windows installer. Millimetres and Resample off by default. Installer testing pending. Original application settings may be shared." --draft --prerelease
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
